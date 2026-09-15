@@ -2,7 +2,10 @@
 #include "Project1984/VR/VRPawnBase.h"
 #include "Project1984/Core/Systems/SurveillanceSystem.h"
 #include "Project1984/Core/Systems/NarrativeManager.h"
+#include "Project1984/Core/Systems/Project1984SaveGame.h"
+#include "Project1984/Core/GameMode/Project1984GameState.h"
 #include "Project1984/Audio/SurveillanceAudioManager.h"
+#include "Kismet/GameplayStatics.h"
 
 AProject1984GameMode::AProject1984GameMode()
 {
@@ -19,9 +22,8 @@ void AProject1984GameMode::InitGame(const FString& MapName, const FString& Optio
 
 	InitializeSubsystems();
 
-	// Save-game restoration: persisted act and suspicion state loaded here once
-	// USaveGame subclass is implemented (Phase 3). For now, subsystems initialize
-	// from defaults.
+	// Attempt to restore from saved game.
+	LoadGame();
 
 	UE_LOG(LogTemp, Log,
 		TEXT("Project1984GameMode: InitGame — Map='%s' Act=%d SS=%s NM=%s"),
@@ -163,4 +165,137 @@ void AProject1984GameMode::OnNarrativeActChanged(ENarrativeAct NewAct, ENarrativ
 		TEXT("Project1984GameMode: Act transition — Act %d → Act %d"),
 		static_cast<int32>(PreviousAct) + 1,
 		CurrentAct);
+}
+
+// ---------------------------------------------------------------------------
+// Save / Load
+// ---------------------------------------------------------------------------
+
+bool AProject1984GameMode::SaveGame()
+{
+	UProject1984SaveGame* SaveObj = Cast<UProject1984SaveGame>(
+		UGameplayStatics::CreateSaveGameObject(UProject1984SaveGame::StaticClass()));
+	if (!SaveObj) return false;
+
+	// Narrative state
+	if (NarrativeManager)
+	{
+		SaveObj->SavedAct        = NarrativeManager->CurrentAct;
+		SaveObj->bDiaryAcquired  = NarrativeManager->bDiaryAcquired;
+		SaveObj->bJuliaMet       = NarrativeManager->bJuliaMet;
+		SaveObj->bOBrienContacted = NarrativeManager->bOBrienContacted;
+	}
+
+	// Suspicion state
+	if (SurveillanceSystem)
+	{
+		SaveObj->SavedSuspicion  = SurveillanceSystem->GlobalSuspicion;
+		SaveObj->DecisionHistory = SurveillanceSystem->DecisionHistory;
+	}
+
+	// GameState decision log
+	if (AProject1984GameState* GS = GetWorld()->GetGameState<AProject1984GameState>())
+	{
+		SaveObj->ThoughtcrimeCount = GS->ThoughtcrimeCount;
+	}
+
+	// Player transform
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* PlayerPawn = PC->GetPawn())
+		{
+			SaveObj->PlayerLocation = PlayerPawn->GetActorLocation();
+			SaveObj->PlayerRotation = PlayerPawn->GetActorRotation();
+		}
+	}
+
+	SaveObj->LastMapName    = GetWorld()->GetMapName();
+	SaveObj->SaveTimestamp  = FDateTime::Now();
+
+	const bool bSuccess = UGameplayStatics::SaveGameToSlot(
+		SaveObj, UProject1984SaveGame::DefaultSlotName, 0);
+
+	UE_LOG(LogTemp, Log,
+		TEXT("Project1984GameMode: SaveGame %s — Act=%d Suspicion=%.2f."),
+		bSuccess ? TEXT("SUCCESS") : TEXT("FAILED"),
+		static_cast<int32>(SaveObj->SavedAct) + 1, SaveObj->SavedSuspicion);
+
+	return bSuccess;
+}
+
+bool AProject1984GameMode::LoadGame()
+{
+	if (!UGameplayStatics::DoesSaveGameExist(UProject1984SaveGame::DefaultSlotName, 0))
+	{
+		UE_LOG(LogTemp, Log, TEXT("Project1984GameMode: No saved game found — starting fresh."));
+		return false;
+	}
+
+	UProject1984SaveGame* SaveObj = Cast<UProject1984SaveGame>(
+		UGameplayStatics::LoadGameFromSlot(UProject1984SaveGame::DefaultSlotName, 0));
+
+	if (!SaveObj)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Project1984GameMode: Failed to load save data."));
+		return false;
+	}
+
+	ApplySaveData(SaveObj);
+	return true;
+}
+
+void AProject1984GameMode::DeleteSave()
+{
+	if (UGameplayStatics::DoesSaveGameExist(UProject1984SaveGame::DefaultSlotName, 0))
+	{
+		UGameplayStatics::DeleteGameInSlot(UProject1984SaveGame::DefaultSlotName, 0);
+		UE_LOG(LogTemp, Log, TEXT("Project1984GameMode: Save deleted."));
+	}
+}
+
+void AProject1984GameMode::ApplySaveData(const UProject1984SaveGame* SaveData)
+{
+	if (!SaveData) return;
+
+	// Restore narrative state
+	if (NarrativeManager)
+	{
+		while (NarrativeManager->CurrentAct < SaveData->SavedAct)
+		{
+			NarrativeManager->AdvanceAct();
+		}
+		NarrativeManager->bDiaryAcquired  = SaveData->bDiaryAcquired;
+		NarrativeManager->bJuliaMet       = SaveData->bJuliaMet;
+		NarrativeManager->bOBrienContacted = SaveData->bOBrienContacted;
+	}
+
+	// Restore suspicion
+	if (SurveillanceSystem)
+	{
+		SurveillanceSystem->GlobalSuspicion = SaveData->SavedSuspicion;
+		SurveillanceSystem->DecisionHistory = SaveData->DecisionHistory;
+	}
+
+	// Restore GameState
+	if (AProject1984GameState* GS = GetWorld()->GetGameState<AProject1984GameState>())
+	{
+		GS->ThoughtcrimeCount = SaveData->ThoughtcrimeCount;
+	}
+
+	CurrentAct = static_cast<int32>(SaveData->SavedAct) + 1;
+	bPlayerCaptured = (SaveData->SavedAct >= ENarrativeAct::CaptureConditioning);
+
+	// Restore player position
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* PlayerPawn = PC->GetPawn())
+		{
+			PlayerPawn->SetActorLocationAndRotation(
+				SaveData->PlayerLocation, SaveData->PlayerRotation);
+		}
+	}
+
+	UE_LOG(LogTemp, Log,
+		TEXT("Project1984GameMode: Save restored — Act=%d Suspicion=%.2f Map=%s"),
+		CurrentAct, SaveData->SavedSuspicion, *SaveData->LastMapName);
 }

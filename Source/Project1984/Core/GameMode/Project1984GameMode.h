@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Project1984/Core/Systems/NarrativeManager.h"
+#include "Project1984/Core/Systems/Project1984SaveGame.h"
 #include "Project1984GameMode.generated.h"
 
 class USurveillanceSystem;
@@ -38,6 +39,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "1984|Game")
 	bool IsPlayerCaptured() const;
 
+	/** Save current game state to disk */
+	UFUNCTION(BlueprintCallable, Category = "1984|Game")
+	bool SaveGame();
+
+	/** Load game state from disk (returns false if no save exists) */
+	UFUNCTION(BlueprintCallable, Category = "1984|Game")
+	bool LoadGame();
+
+	/** Delete saved game */
+	UFUNCTION(BlueprintCallable, Category = "1984|Game")
+	void DeleteSave();
+
 protected:
 	/** Current narrative act (1 = Ordinary Life, 5 = Resolution) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "1984|Narrative")
@@ -53,6 +66,9 @@ protected:
 
 	/** Initialize core game subsystems */
 	void InitializeSubsystems();
+
+	/** Restore state from a loaded save game object */
+	void ApplySaveData(const UProject1984SaveGame* SaveData);
 
 	/** Bound to NarrativeManager::OnActChanged */
 	UFUNCTION()
