@@ -38,6 +38,13 @@
         {
             "Name": "OnlineSubsystem",
             "Enabled": true
+        },
+        {
+            "Name": "PICOOpenXR",
+            "SupportedTargetPlatforms": [
+                "Android"
+            ],
+            "Enabled": false
         }
     ],
     "TargetPlatforms": [
