@@ -1,0 +1,17 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "0.1.0",
+    "FriendlyName": "XR Hardware Bridge",
+    "Description": "Receives and sends the shared 5-byte XR hardware frames (MIDI notes, control changes, LED key colors) over UDP, as used by VRMIDIPiano and its ESP32 bridge.",
+    "Category": "Networking",
+    "CreatedBy": "sparesparrow",
+    "CanContainContent": false,
+    "Modules": [
+        {
+            "Name": "XRHardwareBridge",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ]
+}

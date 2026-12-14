@@ -45,6 +45,10 @@
                 "Android"
             ],
             "Enabled": false
+        },
+        {
+            "Name": "XRHardwareBridge",
+            "Enabled": true
         }
     ],
     "TargetPlatforms": [
