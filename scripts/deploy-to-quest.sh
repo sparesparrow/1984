@@ -12,11 +12,15 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PACKAGE_NAME="com.yourorg.nineteeneightyfour"
 BUILD_DIR="$PROJECT_ROOT/Build/Android"
 
 error() { echo "[ERROR] $*" >&2; exit 1; }
 info()  { echo "[INFO]  $*"; }
+
+# Package name follows Config/DefaultEngine.ini, which scripts/switch-xr-target.py
+# sets per headset (Quest and PICO builds use different package names).
+PACKAGE_NAME=$(sed -n 's/^PackageName=//p' "$PROJECT_ROOT/Config/DefaultEngine.ini" | head -1 | tr -d '\r')
+[[ -n "$PACKAGE_NAME" ]] || error "PackageName not found in Config/DefaultEngine.ini"
 
 # -----------------------------------------------------------------------
 # Find ADB
@@ -76,7 +80,7 @@ fi
 # Launch
 # -----------------------------------------------------------------------
 info "Launching 1984..."
-adb shell am start -n "$PACKAGE_NAME/com.epicgames.ue4.GameActivity"
+adb shell am start -n "$PACKAGE_NAME/com.epicgames.unreal.GameActivity"
 info ""
 info "=== Deployment complete ==="
 info "View logcat: adb logcat -s UE4"
