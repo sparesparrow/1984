@@ -56,7 +56,7 @@ See [`docs/QUEST_SETUP.md`](./docs/QUEST_SETUP.md) for full device setup and sid
 ├── Source/          # C++ game code
 ├── Content/         # UE5 assets (via Git LFS)
 ├── Config/          # Engine and project configuration
-├── Plugins/         # MetaXR SDK
+├── Plugins/         # MetaXR SDK, XRHardwareBridge (UDP link to VRMIDIPiano / ESP32)
 ├── docs/            # GDD, architecture docs, educator guide
 └── VR_XR_DEVELOPMENT_PLAN.md
 ```
