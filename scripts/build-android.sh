@@ -17,6 +17,11 @@
 #   UE_ROOT         — Unreal Engine installation root (e.g. ~/UnrealEngine)
 #   ANDROID_SDK_ROOT
 #   ANDROID_NDK_ROOT
+#
+# Optional:
+#   XR_TARGET       — quest|pico. Defaults to the vendor plugin enabled in
+#                     1984.uproject (see scripts/switch-xr-target.py); a value
+#                     that disagrees with the .uproject is an error.
 
 set -euo pipefail
 
@@ -58,6 +63,17 @@ info()  { echo "[INFO]  $*"; }
 [[ -d "$UE_ROOT" ]]     || error "UE_ROOT directory not found: $UE_ROOT"
 [[ -f "$UPROJECT" ]]    || error ".uproject not found at $UPROJECT — has the UE5 project been initialized?"
 
+# Headset vendor: Project1984.Build.cs reads XR_TARGET, the .uproject enables the
+# matching plugin. Keep the two in step or the MetaXR module dependency breaks the build.
+UPROJECT_XR_TARGET=$(python3 -c 'import json,sys; p={x["Name"]: x.get("Enabled", False) for x in json.load(open(sys.argv[1]))["Plugins"]}; print("pico" if p.get("PICOOpenXR") else "quest")' "$UPROJECT")
+XR_TARGET="$(echo "${XR_TARGET:-$UPROJECT_XR_TARGET}" | tr '[:upper:]' '[:lower:]')"
+[[ "$XR_TARGET" == "$UPROJECT_XR_TARGET" ]] \
+    || error "XR_TARGET=$XR_TARGET but 1984.uproject is set up for $UPROJECT_XR_TARGET. Run: python3 scripts/switch-xr-target.py $XR_TARGET"
+export XR_TARGET
+
+PACKAGE_NAME=$(sed -n 's/^PackageName=//p' "$PROJECT_ROOT/Config/DefaultEngine.ini" | head -1 | tr -d '\r')
+[[ -n "$PACKAGE_NAME" ]] || error "PackageName not found in Config/DefaultEngine.ini"
+
 UAT="$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
 [[ -f "$UAT" ]] || error "RunUAT.sh not found at $UAT"
 
@@ -79,6 +95,7 @@ mkdir -p "$OUTPUT_DIR"
 info "=== 1984 Android Build ==="
 info "  Config  : $BUILD_CONFIG"
 info "  Flavor  : $COOK_FLAVOR"
+info "  XR      : $XR_TARGET ($PACKAGE_NAME)"
 info "  Output  : $OUTPUT_DIR"
 info "  UE root : $UE_ROOT"
 info ""
@@ -119,7 +136,7 @@ done
 # -----------------------------------------------------------------------
 if [[ "$DEPLOY" == true ]]; then
     info ""
-    info "=== Deploying to Quest ==="
+    info "=== Deploying to headset ($XR_TARGET) ==="
     command -v adb &>/dev/null || error "ADB not found — run scripts/setup-android-sdk.sh first."
     DEVICES=$(adb devices | grep -v "^List" | grep "device$" | wc -l)
     [[ "$DEVICES" -gt 0 ]] || error "No Quest device found via ADB. Enable USB debugging and connect the headset."
@@ -130,6 +147,6 @@ if [[ "$DEPLOY" == true ]]; then
     info "Installing: $APK"
     adb install -r "$APK"
     info "Launching application..."
-    adb shell am start -n "com.yourorg.nineteeneightyfour/com.epicgames.ue4.GameActivity"
+    adb shell am start -n "$PACKAGE_NAME/com.epicgames.unreal.GameActivity"
     info "Launched."
 fi

@@ -82,7 +82,7 @@ git checkout claude/plan-vr-xr-port-pCeTo
 1. Edit → Project Settings → Platforms → Android:
    - Minimum SDK: 29
    - Target SDK: 32
-   - Package name: `com.yourorg.nineteeneightyfour`
+   - Package name: `com.sparesparrow.nineteeneightyfour` (PICO builds: `com.sparesparrow.nineteeneightyfour.pico`, set by `scripts/switch-xr-target.py`)
 2. Edit → Project Settings → Plugins → OpenXR:
    - Ensure OpenXR is the active XR runtime
 3. Edit → Project Settings → Plugins → Meta XR:
