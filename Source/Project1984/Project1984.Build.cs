@@ -27,10 +27,20 @@ public class Project1984 : ModuleRules
             "OpenXRHandTracking"
         });
 
-        // Meta Quest / Android specific
+        // Android headset vendor: XR_TARGET=pico builds against the PICO OpenXR plugin,
+        // anything else (default) keeps the Meta XR plugin. See scripts/switch-xr-target.py.
         if (Target.Platform == UnrealTargetPlatform.Android)
         {
-            PrivateDependencyModuleNames.Add("MetaXR");
+            string xrTarget = System.Environment.GetEnvironmentVariable("XR_TARGET") ?? "quest";
+            if (xrTarget.ToLowerInvariant() == "pico")
+            {
+                PublicDefinitions.Add("XR_TARGET_PICO=1");
+            }
+            else
+            {
+                PublicDefinitions.Add("XR_TARGET_PICO=0");
+                PrivateDependencyModuleNames.Add("MetaXR");
+            }
         }
     }
 }
